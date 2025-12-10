@@ -1,0 +1,50 @@
+# GitHub Actions CI/CD for Flutter Frontend
+
+name: Flutter CI/CD
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'frontend/**'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'frontend/**'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Setup Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: '3.16.0'
+        channel: 'stable'
+
+    - name: Install dependencies
+      working-directory: ./frontend
+      run: flutter pub get
+
+    - name: Analyze code
+      working-directory: ./frontend
+      run: flutter analyze
+
+    - name: Run tests
+      working-directory: ./frontend
+      run: flutter test
+
+    - name: Build APK
+      if: github.ref == 'refs/heads/main'
+      working-directory: ./frontend
+      run: flutter build apk --release
+
+    - name: Upload APK
+      if: github.ref == 'refs/heads/main'
+      uses: actions/upload-artifact@v3
+      with:
+        name: app-release
+        path: frontend/build/app/outputs/flutter-apk/app-release.apk

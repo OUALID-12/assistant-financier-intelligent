@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: financial-assistant-db
+    environment:
+      POSTGRES_DB: financial_assistant
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - financial-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: financial-assistant-api
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: financial_assistant
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      JWT_SECRET: mySecretKeyForJWTTokenGenerationChangeInProduction12345
+      JWT_EXPIRATION: 86400000
+      HUGGING_FACE_API_KEY: ${HUGGING_FACE_API_KEY:-}
+      CORS_ORIGINS: http://localhost:3000,http://localhost:8100
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - financial-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  financial-network:
+    driver: bridge
